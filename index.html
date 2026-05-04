@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>まるばつゲーム</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@400;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #0d0d0d;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Noto Sans JP', sans-serif;
+      padding: 2rem 1rem;
+      overflow-x: hidden;
+    }
+
+    /* 背景装飾 */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background:
+        radial-gradient(circle at 20% 30%, rgba(220, 80, 80, 0.08) 0%, transparent 50%),
+        radial-gradient(circle at 80% 70%, rgba(80, 120, 220, 0.08) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2rem;
+    }
+
+    h1 {
+      font-family: 'Kaisei Decol', serif;
+      font-size: clamp(2rem, 8vw, 3rem);
+      color: #f5f0e8;
+      letter-spacing: 0.12em;
+      text-align: center;
+    }
+
+    h1 span.maru { color: #e85c5c; }
+    h1 span.batsu { color: #5c8fe8; }
+
+    /* スコアボード */
+    .scoreboard {
+      display: flex;
+      gap: 1rem;
+      width: 100%;
+    }
+
+    .score-card {
+      flex: 1;
+      background: rgba(255,255,255,0.04);
+      border: 0.5px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 0.8rem 1rem;
+      text-align: center;
+    }
+
+    .score-card.active {
+      border-color: rgba(255,255,255,0.3);
+      background: rgba(255,255,255,0.08);
+    }
+
+    .score-label {
+      font-size: 12px;
+      color: rgba(255,255,255,0.4);
+      margin-bottom: 4px;
+      letter-spacing: 0.08em;
+    }
+
+    .score-player {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .score-card:nth-child(1) .score-player { color: #e85c5c; }
+    .score-card:nth-child(2) .score-player { color: rgba(255,255,255,0.5); }
+    .score-card:nth-child(3) .score-player { color: #5c8fe8; }
+
+    .score-num {
+      font-family: 'Kaisei Decol', serif;
+      font-size: 28px;
+      color: #f5f0e8;
+    }
+
+    /* ステータス */
+    .status {
+      font-size: 15px;
+      color: rgba(255,255,255,0.6);
+      letter-spacing: 0.05em;
+      min-height: 24px;
+      text-align: center;
+    }
+
+    .status.win { color: #f5f0e8; font-weight: 700; font-size: 18px; }
+    .status.draw { color: rgba(255,255,255,0.5); }
+
+    /* ボード */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+      aspect-ratio: 1;
+    }
+
+    .cell {
+      background: rgba(255,255,255,0.04);
+      border: 0.5px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      font-size: clamp(2.5rem, 12vw, 4rem);
+      font-family: 'Kaisei Decol', serif;
+      user-select: none;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cell:hover:not(.taken) {
+      background: rgba(255,255,255,0.08);
+      border-color: rgba(255,255,255,0.2);
+      transform: scale(1.02);
+    }
+
+    .cell.taken { cursor: default; }
+
+    .cell.maru { color: #e85c5c; }
+    .cell.batsu { color: #5c8fe8; }
+
+    .cell.winning {
+      background: rgba(255,255,255,0.1);
+      border-color: rgba(255,255,255,0.4);
+      animation: pulse 0.6s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.04); }
+    }
+
+    .cell.pop {
+      animation: pop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes pop {
+      0% { transform: scale(0.5); opacity: 0.5; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* ボタン */
+    .btn {
+      background: transparent;
+      border: 0.5px solid rgba(255,255,255,0.25);
+      color: rgba(255,255,255,0.7);
+      font-family: 'Noto Sans JP', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      padding: 0.7rem 2rem;
+      border-radius: 100px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+    }
+
+    .btn:hover {
+      background: rgba(255,255,255,0.08);
+      border-color: rgba(255,255,255,0.4);
+      color: #f5f0e8;
+      transform: scale(1.02);
+    }
+
+    .btn:active { transform: scale(0.98); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1><span class="maru">○</span>×<span class="batsu">×</span> ゲーム</h1>
+
+    <div class="scoreboard">
+      <div class="score-card" id="card-maru">
+        <div class="score-label">先手</div>
+        <div class="score-player">○</div>
+        <div class="score-num" id="score-maru">0</div>
+      </div>
+      <div class="score-card" id="card-draw">
+        <div class="score-label">引き分け</div>
+        <div class="score-player">―</div>
+        <div class="score-num" id="score-draw">0</div>
+      </div>
+      <div class="score-card" id="card-batsu">
+        <div class="score-label">後手</div>
+        <div class="score-player">×</div>
+        <div class="score-num" id="score-batsu">0</div>
+      </div>
+    </div>
+
+    <div class="status" id="status">○ の番です</div>
+
+    <div class="board" id="board">
+      <div class="cell" data-i="0"></div>
+      <div class="cell" data-i="1"></div>
+      <div class="cell" data-i="2"></div>
+      <div class="cell" data-i="3"></div>
+      <div class="cell" data-i="4"></div>
+      <div class="cell" data-i="5"></div>
+      <div class="cell" data-i="6"></div>
+      <div class="cell" data-i="7"></div>
+      <div class="cell" data-i="8"></div>
+    </div>
+
+    <button class="btn" id="reset-btn">もう一度</button>
+  </div>
+
+  <script>
+    const WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    let board, current, gameOver, scores;
+
+    function init() {
+      board = Array(9).fill(null);
+      current = 'maru';
+      gameOver = false;
+      if (!scores) scores = { maru: 0, batsu: 0, draw: 0 };
+      render();
+    }
+
+    function render() {
+      document.querySelectorAll('.cell').forEach((cell, i) => {
+        cell.textContent = board[i] === 'maru' ? '○' : board[i] === 'batsu' ? '×' : '';
+        cell.className = 'cell' + (board[i] ? ' taken ' + board[i] : '');
+      });
+
+      ['maru','batsu','draw'].forEach(k => {
+        document.getElementById('score-' + k).textContent = scores[k];
+        document.getElementById('card-' + k).classList.toggle('active',
+          !gameOver && ((k === 'maru' && current === 'maru') || (k === 'batsu' && current === 'batsu'))
+        );
+      });
+
+      if (!gameOver) {
+        const st = document.getElementById('status');
+        st.className = 'status';
+        st.textContent = (current === 'maru' ? '○' : '×') + ' の番です';
+      }
+    }
+
+    function checkWin() {
+      for (const [a,b,c] of WINS) {
+        if (board[a] && board[a] === board[b] && board[b] === board[c]) return [a,b,c];
+      }
+      return null;
+    }
+
+    document.getElementById('board').addEventListener('click', e => {
+      const cell = e.target.closest('.cell');
+      if (!cell || gameOver) return;
+      const i = +cell.dataset.i;
+      if (board[i]) return;
+
+      board[i] = current;
+      const el = document.querySelectorAll('.cell')[i];
+      el.textContent = current === 'maru' ? '○' : '×';
+      el.className = 'cell taken ' + current + ' pop';
+
+      const winning = checkWin();
+      const st = document.getElementById('status');
+
+      if (winning) {
+        gameOver = true;
+        scores[current]++;
+        winning.forEach(idx => document.querySelectorAll('.cell')[idx].classList.add('winning'));
+        st.className = 'status win';
+        st.textContent = (current === 'maru' ? '○' : '×') + ' の勝ち！🎉';
+        ['maru','batsu','draw'].forEach(k => document.getElementById('card-' + k).classList.remove('active'));
+        document.getElementById('score-' + current).textContent = scores[current];
+      } else if (board.every(Boolean)) {
+        gameOver = true;
+        scores.draw++;
+        st.className = 'status draw';
+        st.textContent = '引き分け！';
+        ['maru','batsu','draw'].forEach(k => document.getElementById('card-' + k).classList.remove('active'));
+        document.getElementById('score-draw').textContent = scores.draw;
+      } else {
+        current = current === 'maru' ? 'batsu' : 'maru';
+        render();
+      }
+    });
+
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      board = Array(9).fill(null);
+      current = 'maru';
+      gameOver = false;
+      render();
+    });
+
+    init();
+  </script>
+</body>
+</html>
